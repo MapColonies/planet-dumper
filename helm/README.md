@@ -79,6 +79,11 @@ curl -X POST http://localhost:8080/create \
   -d '{"stateSource": "12"}'
 ```
 
+*Trigger `create`, writing a history pbf instead of the regular one* (uploaded as `<dump name without .pbf>.osh.pbf` and not registered on the dump server, for just this one run):
+```bash
+curl -X POST "http://localhost:8080/create?history=true"
+```
+
 *Trigger `create` with an invalid `stateSource`* (confirms the validation path — anything non-numeric in the body is rejected):
 ```bash
 curl -X POST http://localhost:8080/create \
@@ -90,8 +95,7 @@ Response codes, same across `/pg_dump` and `/create`:
 
 | Status | Meaning |
 |---|---|
-| `200` | Run completed successfully |
-| `400` | (`/create` only) `stateSource` body value wasn't a plain numeric string |
+| `202` | Run started; it keeps running in the background and its outcome only shows in the logs |
+| `400` | (`/create` only) `stateSource` body value wasn't a plain numeric string, or `history` query param wasn't `true`/`false` |
 | `409` | A run (either pipeline) was already in progress — rejected |
-| `500` | Run failed — body includes the error message |
 

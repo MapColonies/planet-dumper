@@ -64,7 +64,7 @@ export const scheduleCommandFactory: FactoryFunction<CommandModule> = (dependenc
       const outputFormat = config.get('cli.outputFormat');
       const cleanupMode = config.get('cli.cleanupMode');
 
-      const runPipeline = async (runTarget: 'create' | 'pg_dump', stateSourceOverride?: string): Promise<void> => {
+      const runPipeline = async (runTarget: 'create' | 'pg_dump', stateSourceOverride?: string, history = false): Promise<void> => {
         const effectiveStateSource = stateSourceOverride ?? stateSource;
 
         if (runTarget === 'create') {
@@ -77,6 +77,7 @@ export const scheduleCommandFactory: FactoryFunction<CommandModule> = (dependenc
             cleanupMode,
             resume: config.get('cli.resume'),
             info: config.get('cli.info'),
+            history,
             s3BucketName: s3Config.bucketName,
             s3Acl: s3Config.acl,
             dumpServerEndpoint: config.get('cli.dumpServer.endpoint'),
@@ -105,13 +106,13 @@ export const scheduleCommandFactory: FactoryFunction<CommandModule> = (dependenc
         }
       };
 
-      const triggerViaApi = (runTarget: 'create' | 'pg_dump', stateSourceOverride?: string): boolean => {
+      const triggerViaApi = (runTarget: 'create' | 'pg_dump', stateSourceOverride?: string, history?: boolean): boolean => {
         if (isRunInProgress) {
           return false;
         }
         isRunInProgress = true;
 
-        void runPipeline(runTarget, stateSourceOverride)
+        void runPipeline(runTarget, stateSourceOverride, history)
           .then(() => {
             logger.info({ msg: 'api-triggered run finished successfully', command, target: runTarget });
           })
@@ -150,7 +151,7 @@ export const scheduleCommandFactory: FactoryFunction<CommandModule> = (dependenc
         logger,
         {
           runPgDump: () => triggerViaApi('pg_dump'),
-          runCreate: (stateSourceOverride) => triggerViaApi('create', stateSourceOverride),
+          runCreate: (stateSourceOverride, history) => triggerViaApi('create', stateSourceOverride, history),
         },
         openApiSpec
       ).listen(httpServerPort, () => {

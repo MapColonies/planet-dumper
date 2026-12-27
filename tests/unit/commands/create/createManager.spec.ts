@@ -197,6 +197,46 @@ describe('CreateManager', () => {
         );
       });
 
+      it('writes a history pbf instead of the regular pbf when history is requested', async () => {
+        const manager = buildManager();
+        await manager.getState('1');
+
+        const path = await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, true);
+
+        expect(spawnChildMock).toHaveBeenCalledWith(
+          'planet-dump-ng',
+          expect.arrayContaining([`--history-pbf=${path}`]),
+          undefined,
+          expect.any(String),
+          undefined,
+          undefined
+        );
+        expect(spawnChildMock).not.toHaveBeenCalledWith(
+          'planet-dump-ng',
+          expect.arrayContaining([expect.stringMatching(/^--pbf=/)]),
+          undefined,
+          expect.any(String),
+          undefined,
+          undefined
+        );
+      });
+
+      it('does not write a history pbf by default', async () => {
+        const manager = buildManager();
+        await manager.getState('1');
+
+        await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false);
+
+        expect(spawnChildMock).toHaveBeenCalledWith(
+          'planet-dump-ng',
+          expect.not.arrayContaining([expect.stringContaining('--history-pbf')]),
+          undefined,
+          expect.any(String),
+          undefined,
+          undefined
+        );
+      });
+
       it('adds --progress or --no-progress and --verbose to the osmium invocation based on config', async () => {
         const config = buildConfig({ osmium: { verbose: true, progress: true }, ngDump: {} });
         const manager = buildManager(undefined, undefined, config);

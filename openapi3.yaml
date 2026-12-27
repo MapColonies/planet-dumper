@@ -24,8 +24,8 @@ paths:
     post:
       summary: Run pg_dump now
       responses:
-        '200':
-          description: Run completed successfully
+        '202':
+          description: Run started; it keeps running in the background and its outcome only shows in the logs
           content:
             application/json:
               schema:
@@ -33,15 +33,9 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: completed
+                    example: started
         '409':
           description: A run was already in progress
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Run failed
           content:
             application/json:
               schema:
@@ -49,6 +43,16 @@ paths:
   /create:
     post:
       summary: Run create now
+      parameters:
+        - name: history
+          in: query
+          required: false
+          description: >
+            Write a history pbf holding every version of every object instead of the regular pbf, uploaded
+            as `<dump name without .pbf>.osh.pbf` and not registered on the dump server. Applies to this one run only.
+          schema:
+            type: boolean
+            default: false
       requestBody:
         required: false
         content:
@@ -61,8 +65,8 @@ paths:
                   description: A specific numeric sequence number to dump, overriding the configured STATE_SOURCE for this one run.
                   example: '12345'
       responses:
-        '200':
-          description: Run completed successfully
+        '202':
+          description: Run started; it keeps running in the background and its outcome only shows in the logs
           content:
             application/json:
               schema:
@@ -70,21 +74,15 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: completed
+                    example: started
         '400':
-          description: stateSource was provided but isn't a valid numeric sequence number
+          description: stateSource isn't a valid numeric sequence number, or history isn't `true`/`false`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: A run was already in progress
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Run failed
           content:
             application/json:
               schema:
@@ -96,6 +94,6 @@ components:
       properties:
         status:
           type: string
-          example: failed
+          example: busy
         message:
           type: string

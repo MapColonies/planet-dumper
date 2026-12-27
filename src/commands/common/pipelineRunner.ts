@@ -5,7 +5,7 @@ import { ActionStatus } from '@map-colonies/arstotzka-common';
 import type { ArstotzkaConfig } from '@common/interfaces';
 import type { PgDumpManager } from '../pgDump/pgDumpManager';
 import type { CreateManager } from '../create/createManager';
-import { buildDumpMetadata } from './helpers';
+import { buildDumpMetadata, historyDumpName } from './helpers';
 import type { CleanupMode } from './types';
 
 const buildMediatorConfig = (mediator: Extract<ArstotzkaConfig, { enabled: true }>['mediator']): MediatorConfig => {
@@ -38,6 +38,7 @@ export interface CreatePipelineArgs {
   cleanupMode: CleanupMode;
   resume: boolean;
   info: boolean;
+  history?: boolean;
   s3BucketName: string;
   s3Acl: string;
   dumpServerEndpoint?: string;
@@ -80,6 +81,7 @@ export const runCreatePipeline = async (
     cleanupMode,
     resume: shouldResume,
     info: shouldCollectInfo,
+    history: shouldWriteHistory = false,
     s3BucketName,
     s3Acl,
     dumpServerEndpoint,
@@ -95,13 +97,21 @@ export const runCreatePipeline = async (
 
     const pgDumpFilePath = await manager.createPgDump(outputFormat, shouldResume, pgMediator);
 
-    const ngDumpFilePath = await manager.createNgDump(outputFormat, pgDumpFilePath, shouldResume, shouldCollectInfo, ngMediator);
+    const ngOutputFormat = shouldWriteHistory ? historyDumpName(outputFormat) : outputFormat;
+    const ngDumpFilePath = await manager.createNgDump(
+      ngOutputFormat,
+      pgDumpFilePath,
+      shouldResume,
+      shouldCollectInfo,
+      ngMediator,
+      shouldWriteHistory
+    );
 
-    const metadata = buildDumpMetadata(outputFormat, manager.timestamp, state);
+    const metadata = buildDumpMetadata(ngOutputFormat, manager.timestamp, state);
 
     await manager.uploadDumpToS3(ngDumpFilePath, s3BucketName, metadata.name, s3Acl);
 
-    if (dumpServerEndpoint !== undefined) {
+    if (dumpServerEndpoint !== undefined && !shouldWriteHistory) {
       await manager.registerOnDumpServer({ dumpServerEndpoint, dumpServerHeaders }, { ...metadata, bucket: s3BucketName });
     }
 

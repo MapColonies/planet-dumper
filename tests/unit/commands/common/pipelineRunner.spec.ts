@@ -126,11 +126,11 @@ describe('pipelineRunner', () => {
 
     const stubHappyPath = (manager: CreateManager) => {
       vi.spyOn(manager, 'getState').mockResolvedValue('1');
-      vi.spyOn(manager, 'createPgDump').mockResolvedValue('/workdir/1/pg_dump/dump.dmp');
+      const createPgDump = vi.spyOn(manager, 'createPgDump').mockResolvedValue('/workdir/1/pg_dump/dump.dmp');
       const createNgDump = vi.spyOn(manager, 'createNgDump').mockResolvedValue('/workdir/1/ng_dump/dump.pbf');
       const uploadDumpToS3 = vi.spyOn(manager, 'uploadDumpToS3').mockResolvedValue(undefined);
       const registerOnDumpServer = vi.spyOn(manager, 'registerOnDumpServer').mockResolvedValue(undefined);
-      return { createNgDump, uploadDumpToS3, registerOnDumpServer };
+      return { createPgDump, createNgDump, uploadDumpToS3, registerOnDumpServer };
     };
 
     describe('Happy Path', () => {
@@ -140,7 +140,7 @@ describe('pipelineRunner', () => {
 
         await runCreatePipeline(manager, buildArgs(), logger, disabledArstotzkaConfig);
 
-        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined);
+        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, false);
         expect(uploadDumpToS3).toHaveBeenCalledWith('/workdir/1/ng_dump/dump.pbf', 'bucket', expect.any(String), 'private');
         expect(registerOnDumpServer).not.toHaveBeenCalled();
         expect(vi.mocked(fsRepository.emptyDirectory)).not.toHaveBeenCalled();
@@ -161,6 +161,30 @@ describe('pipelineRunner', () => {
           { dumpServerEndpoint: 'https://dump-server.example.com', dumpServerHeaders: ['X-API-KEY=secret'] },
           expect.objectContaining({ bucket: 'bucket' })
         );
+      });
+
+      it('creates and uploads only a history pbf, without registering it, when history is requested', async () => {
+        const { manager } = buildManager();
+        const { createPgDump, createNgDump, uploadDumpToS3, registerOnDumpServer } = stubHappyPath(manager);
+        createNgDump.mockResolvedValue('/workdir/1/ng_dump/dump.osh.pbf');
+
+        await runCreatePipeline(
+          manager,
+          buildArgs({ history: true, dumpServerEndpoint: 'https://dump-server.example.com' }),
+          logger,
+          disabledArstotzkaConfig
+        );
+
+        expect(createPgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', false, undefined);
+        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.osh.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, true);
+        expect(uploadDumpToS3).toHaveBeenCalledOnce();
+        expect(uploadDumpToS3).toHaveBeenCalledWith(
+          '/workdir/1/ng_dump/dump.osh.pbf',
+          'bucket',
+          expect.stringMatching(/^dump_1_.*(?<!\.osh)\.osh\.pbf$/),
+          'private'
+        );
+        expect(registerOnDumpServer).not.toHaveBeenCalled();
       });
 
       it("empties only the current state's workdir when cleanupMode is post-clean-workdir", async () => {

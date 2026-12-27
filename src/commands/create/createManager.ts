@@ -37,7 +37,8 @@ export class CreateManager extends PgDumpManager {
     pgDumpFilePath: string,
     shouldResume: boolean,
     shouldCollectInfo: boolean,
-    mediator?: StatefulMediator
+    mediator?: StatefulMediator,
+    shouldWriteHistory = false
   ): Promise<string> {
     await mediator?.reserveAccess();
 
@@ -57,7 +58,7 @@ export class CreateManager extends PgDumpManager {
     }
 
     // execute commmad
-    await this.executeNgDump(pgDumpFilePath, ngDumpOutputPath, shouldResume);
+    await this.executeNgDump(pgDumpFilePath, ngDumpOutputPath, shouldResume, shouldWriteHistory);
 
     // collect metadata
     metadata.size = await this.fsRepository.getFileSize(ngDumpOutputPath);
@@ -72,12 +73,12 @@ export class CreateManager extends PgDumpManager {
     return ngDumpOutputPath;
   }
 
-  public async executeNgDump(pgDumpFilePath: string, ngDumpFilePath: string, shouldResume?: boolean): Promise<void> {
+  public async executeNgDump(pgDumpFilePath: string, ngDumpFilePath: string, shouldResume?: boolean, shouldWriteHistory?: boolean): Promise<void> {
     this.logger.info({ msg: 'creating ng dump', pgDumpFilePath, ngDumpFilePath });
 
     const executable: Executable = 'planet-dump-ng';
     const globalArgs = this.globalCommandArgs[executable];
-    const args = [...globalArgs, `--dump-file=${pgDumpFilePath}`, `--pbf=${ngDumpFilePath}`];
+    const args = [...globalArgs, `--dump-file=${pgDumpFilePath}`, `${shouldWriteHistory === true ? '--history-pbf' : '--pbf'}=${ngDumpFilePath}`];
     const isVerbose = this.config.get('ngDump.verbose');
 
     if (shouldResume === true) {
