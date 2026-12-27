@@ -54,7 +54,7 @@ paths:
           in: query
           required: false
           description: >
-            Also write a history pbf holding every version of every object, uploaded next to the regular pbf
+            Write a history pbf holding every version of every object instead of the regular pbf, uploaded
             as `<dump name without .pbf>.osh.pbf` and not registered on the dump server. Applies to this one run only.
           schema:
             type: boolean

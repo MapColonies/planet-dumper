@@ -12,7 +12,7 @@ import type { DumpMetadata, DumpServerConfig } from '@common/interfaces';
 import type { ConfigType } from '@common/config';
 import { Executable } from '@common/types';
 import { PgDumpManager } from '../pgDump/pgDumpManager';
-import { historyDumpName, nameFormat } from '../common/helpers';
+import { nameFormat } from '../common/helpers';
 import type { CleanupMode } from '../common/types';
 
 export interface S3Uploader {
@@ -78,12 +78,8 @@ export class CreateManager extends PgDumpManager {
 
     const executable: Executable = 'planet-dump-ng';
     const globalArgs = this.globalCommandArgs[executable];
-    const args = [...globalArgs, `--dump-file=${pgDumpFilePath}`, `--pbf=${ngDumpFilePath}`];
+    const args = [...globalArgs, `--dump-file=${pgDumpFilePath}`, `${shouldWriteHistory === true ? '--history-pbf' : '--pbf'}=${ngDumpFilePath}`];
     const isVerbose = this.config.get('ngDump.verbose');
-
-    if (shouldWriteHistory === true) {
-      args.push(`--history-pbf=${historyDumpName(ngDumpFilePath)}`);
-    }
 
     if (shouldResume === true) {
       args.push('--resume');

@@ -79,7 +79,7 @@ curl -X POST http://localhost:8080/create \
   -d '{"stateSource": "12"}'
 ```
 
-*Trigger `create`, also writing a history pbf* (`<dump name without .pbf>.osh.pbf`, uploaded next to the regular pbf, for just this one run):
+*Trigger `create`, writing a history pbf instead of the regular one* (uploaded as `<dump name without .pbf>.osh.pbf` and not registered on the dump server, for just this one run):
 ```bash
 curl -X POST "http://localhost:8080/create?history=true"
 ```

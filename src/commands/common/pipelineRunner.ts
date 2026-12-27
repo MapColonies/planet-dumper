@@ -97,17 +97,21 @@ export const runCreatePipeline = async (
 
     const pgDumpFilePath = await manager.createPgDump(outputFormat, shouldResume, pgMediator);
 
-    const ngDumpFilePath = await manager.createNgDump(outputFormat, pgDumpFilePath, shouldResume, shouldCollectInfo, ngMediator, shouldWriteHistory);
+    const ngOutputFormat = shouldWriteHistory ? historyDumpName(outputFormat) : outputFormat;
+    const ngDumpFilePath = await manager.createNgDump(
+      ngOutputFormat,
+      pgDumpFilePath,
+      shouldResume,
+      shouldCollectInfo,
+      ngMediator,
+      shouldWriteHistory
+    );
 
-    const metadata = buildDumpMetadata(outputFormat, manager.timestamp, state);
+    const metadata = buildDumpMetadata(ngOutputFormat, manager.timestamp, state);
 
     await manager.uploadDumpToS3(ngDumpFilePath, s3BucketName, metadata.name, s3Acl);
 
-    if (shouldWriteHistory) {
-      await manager.uploadDumpToS3(historyDumpName(ngDumpFilePath), s3BucketName, historyDumpName(metadata.name), s3Acl);
-    }
-
-    if (dumpServerEndpoint !== undefined) {
+    if (dumpServerEndpoint !== undefined && !shouldWriteHistory) {
       await manager.registerOnDumpServer({ dumpServerEndpoint, dumpServerHeaders }, { ...metadata, bucket: s3BucketName });
     }
 

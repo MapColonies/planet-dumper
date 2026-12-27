@@ -126,11 +126,11 @@ describe('pipelineRunner', () => {
 
     const stubHappyPath = (manager: CreateManager) => {
       vi.spyOn(manager, 'getState').mockResolvedValue('1');
-      vi.spyOn(manager, 'createPgDump').mockResolvedValue('/workdir/1/pg_dump/dump.dmp');
+      const createPgDump = vi.spyOn(manager, 'createPgDump').mockResolvedValue('/workdir/1/pg_dump/dump.dmp');
       const createNgDump = vi.spyOn(manager, 'createNgDump').mockResolvedValue('/workdir/1/ng_dump/dump.pbf');
       const uploadDumpToS3 = vi.spyOn(manager, 'uploadDumpToS3').mockResolvedValue(undefined);
       const registerOnDumpServer = vi.spyOn(manager, 'registerOnDumpServer').mockResolvedValue(undefined);
-      return { createNgDump, uploadDumpToS3, registerOnDumpServer };
+      return { createPgDump, createNgDump, uploadDumpToS3, registerOnDumpServer };
     };
 
     describe('Happy Path', () => {
@@ -163,9 +163,10 @@ describe('pipelineRunner', () => {
         );
       });
 
-      it('uploads the history pbf next to the regular pbf without registering it', async () => {
+      it('creates and uploads only a history pbf, without registering it, when history is requested', async () => {
         const { manager } = buildManager();
-        const { createNgDump, uploadDumpToS3, registerOnDumpServer } = stubHappyPath(manager);
+        const { createPgDump, createNgDump, uploadDumpToS3, registerOnDumpServer } = stubHappyPath(manager);
+        createNgDump.mockResolvedValue('/workdir/1/ng_dump/dump.osh.pbf');
 
         await runCreatePipeline(
           manager,
@@ -174,28 +175,16 @@ describe('pipelineRunner', () => {
           disabledArstotzkaConfig
         );
 
-        expect(createNgDump).toHaveBeenCalledWith(expect.any(String), expect.any(String), false, false, undefined, true);
-
-        expect(uploadDumpToS3).toHaveBeenCalledTimes(2);
-        const regularKey = uploadDumpToS3.mock.calls[0]?.[2];
-        expect(uploadDumpToS3).toHaveBeenNthCalledWith(
-          2,
+        expect(createPgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', false, undefined);
+        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.osh.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, true);
+        expect(uploadDumpToS3).toHaveBeenCalledOnce();
+        expect(uploadDumpToS3).toHaveBeenCalledWith(
           '/workdir/1/ng_dump/dump.osh.pbf',
           'bucket',
-          regularKey?.replace(/\.pbf$/, '.osh.pbf'),
+          expect.stringMatching(/^dump_1_.*(?<!\.osh)\.osh\.pbf$/),
           'private'
         );
-        expect(registerOnDumpServer).toHaveBeenCalledTimes(1);
-        expect(registerOnDumpServer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ name: regularKey }));
-      });
-
-      it('uploads only the regular pbf when history is not requested', async () => {
-        const { manager } = buildManager();
-        const { uploadDumpToS3 } = stubHappyPath(manager);
-
-        await runCreatePipeline(manager, buildArgs(), logger, disabledArstotzkaConfig);
-
-        expect(uploadDumpToS3).toHaveBeenCalledTimes(1);
+        expect(registerOnDumpServer).not.toHaveBeenCalled();
       });
 
       it("empties only the current state's workdir when cleanupMode is post-clean-workdir", async () => {

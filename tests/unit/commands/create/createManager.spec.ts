@@ -197,16 +197,23 @@ describe('CreateManager', () => {
         );
       });
 
-      it('adds --history-pbf next to the regular pbf when history is requested', async () => {
+      it('writes a history pbf instead of the regular pbf when history is requested', async () => {
         const manager = buildManager();
         await manager.getState('1');
 
         const path = await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, true);
 
-        const historyPath = path.replace(/\.pbf$/, '.osh.pbf');
         expect(spawnChildMock).toHaveBeenCalledWith(
           'planet-dump-ng',
-          expect.arrayContaining([`--pbf=${path}`, `--history-pbf=${historyPath}`]),
+          expect.arrayContaining([`--history-pbf=${path}`]),
+          undefined,
+          expect.any(String),
+          undefined,
+          undefined
+        );
+        expect(spawnChildMock).not.toHaveBeenCalledWith(
+          'planet-dump-ng',
+          expect.arrayContaining([expect.stringMatching(/^--pbf=/)]),
           undefined,
           expect.any(String),
           undefined,
