@@ -13,7 +13,7 @@ export class RunInProgressError extends Error {}
 
 export interface HttpTriggers {
   runPgDump: () => boolean;
-  runCreate: (stateSource?: string) => boolean;
+  runCreate: (stateSource?: string, history?: boolean) => boolean;
 }
 
 export const httpServerFactory = (logger: Logger, triggers: HttpTriggers, openApiSpec?: object): Express => {
@@ -39,14 +39,22 @@ export const httpServerFactory = (logger: Logger, triggers: HttpTriggers, openAp
 
   app.post('/create', (req, res): void => {
     const { stateSource } = req.body as { stateSource?: unknown };
+    const { history = 'false' } = req.query;
 
     if (stateSource !== undefined && !isNumericStateSource(stateSource)) {
       res.status(HTTP_BAD_REQUEST).json({ status: 'invalid', message: 'stateSource must be a numeric sequence number' });
       return;
     }
 
-    logger.info({ msg: 'received manual create trigger via api', stateSource });
-    respondToTriggerOutcome(res, triggers.runCreate(stateSource));
+    if (history !== 'true' && history !== 'false') {
+      res.status(HTTP_BAD_REQUEST).json({ status: 'invalid', message: 'history must be either true or false' });
+      return;
+    }
+
+    const shouldWriteHistory = history === 'true';
+
+    logger.info({ msg: 'received manual create trigger via api', stateSource, history: shouldWriteHistory });
+    respondToTriggerOutcome(res, triggers.runCreate(stateSource, shouldWriteHistory));
   });
 
   app.get('/health', (req, res): void => {

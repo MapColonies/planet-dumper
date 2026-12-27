@@ -197,15 +197,13 @@ describe('CreateManager', () => {
         );
       });
 
-      it('adds --history-pbf next to the regular pbf when ngDump.historyPbf is set', async () => {
-        const config = buildConfig({ ngDump: { historyPbf: true }, osmium: {} });
-        const manager = buildManager(undefined, undefined, config);
+      it('adds --history-pbf next to the regular pbf when history is requested', async () => {
+        const manager = buildManager();
         await manager.getState('1');
 
-        const path = await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false);
+        const path = await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, true);
 
         const historyPath = path.replace(/\.pbf$/, '.osh.pbf');
-        expect(manager.historyDumpPath(path)).toBe(historyPath);
         expect(spawnChildMock).toHaveBeenCalledWith(
           'planet-dump-ng',
           expect.arrayContaining([`--pbf=${path}`, `--history-pbf=${historyPath}`]),
@@ -216,14 +214,12 @@ describe('CreateManager', () => {
         );
       });
 
-      it('does not write a history pbf when ngDump.historyPbf is not set', async () => {
-        const config = buildConfig({ ngDump: {}, osmium: {} });
-        const manager = buildManager(undefined, undefined, config);
+      it('does not write a history pbf by default', async () => {
+        const manager = buildManager();
         await manager.getState('1');
 
-        const path = await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false);
+        await manager.createNgDump('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false);
 
-        expect(manager.historyDumpPath(path)).toBeUndefined();
         expect(spawnChildMock).toHaveBeenCalledWith(
           'planet-dump-ng',
           expect.not.arrayContaining([expect.stringContaining('--history-pbf')]),

@@ -15,7 +15,7 @@ import { buildConfig, buildCreateManager, buildLogger, buildPgDumpManager, disab
 
 interface CapturedTriggers {
   runPgDump: () => boolean;
-  runCreate: (stateSource?: string) => boolean;
+  runCreate: (stateSource?: string, history?: boolean) => boolean;
 }
 
 // a cron expression that only fires once a year - schedule() itself is mocked below (never really ticks),
@@ -163,14 +163,20 @@ describe('scheduleCommandFactory', () => {
 
       expect(runCreatePipelineMock).toHaveBeenCalledWith(
         expect.any(CreateManager),
-        expect.objectContaining({ outputFormat: 'dump_{state}_{timestamp}.pbf', stateSource: '1', s3BucketName: 'bucket', s3Acl: 'private' }),
+        expect.objectContaining({
+          outputFormat: 'dump_{state}_{timestamp}.pbf',
+          stateSource: '1',
+          history: false,
+          s3BucketName: 'bucket',
+          s3Acl: 'private',
+        }),
         logger,
         disabledArstotzkaConfig
       );
       expect(runPgDumpPipelineMock).not.toHaveBeenCalled();
     });
 
-    it('runs the create pipeline with a stateSource override from the api instead of config', async () => {
+    it('runs the create pipeline with the stateSource override and history flag given by the api', async () => {
       const logger = await buildLogger();
       const config = validConfig({
         'cli.schedule.target': 'create',
@@ -187,12 +193,12 @@ describe('scheduleCommandFactory', () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention -- required by yargs' Arguments<T> shape
       const handlerPromise = handler({ _: [], $0: 'planet-dumper' });
       await waitForArmed(logger);
-      getCapturedTriggers()?.runCreate('999');
+      getCapturedTriggers()?.runCreate('999', true);
       await shutdown(handlerPromise);
 
       expect(runCreatePipelineMock).toHaveBeenCalledWith(
         expect.any(CreateManager),
-        expect.objectContaining({ stateSource: '999' }),
+        expect.objectContaining({ stateSource: '999', history: true }),
         logger,
         disabledArstotzkaConfig
       );

@@ -1,4 +1,4 @@
-import { basename, join, dirname } from 'node:path';
+import { join, dirname } from 'node:path';
 import { inject, injectable } from 'tsyringe';
 import type { Logger } from '@map-colonies/js-logger';
 import { StatefulMediator } from '@map-colonies/arstotzka-mediator';
@@ -37,7 +37,8 @@ export class CreateManager extends PgDumpManager {
     pgDumpFilePath: string,
     shouldResume: boolean,
     shouldCollectInfo: boolean,
-    mediator?: StatefulMediator
+    mediator?: StatefulMediator,
+    shouldWriteHistory = false
   ): Promise<string> {
     await mediator?.reserveAccess();
 
@@ -57,7 +58,7 @@ export class CreateManager extends PgDumpManager {
     }
 
     // execute commmad
-    await this.executeNgDump(pgDumpFilePath, ngDumpOutputPath, shouldResume);
+    await this.executeNgDump(pgDumpFilePath, ngDumpOutputPath, shouldResume, shouldWriteHistory);
 
     // collect metadata
     metadata.size = await this.fsRepository.getFileSize(ngDumpOutputPath);
@@ -72,7 +73,7 @@ export class CreateManager extends PgDumpManager {
     return ngDumpOutputPath;
   }
 
-  public async executeNgDump(pgDumpFilePath: string, ngDumpFilePath: string, shouldResume?: boolean): Promise<void> {
+  public async executeNgDump(pgDumpFilePath: string, ngDumpFilePath: string, shouldResume?: boolean, shouldWriteHistory?: boolean): Promise<void> {
     this.logger.info({ msg: 'creating ng dump', pgDumpFilePath, ngDumpFilePath });
 
     const executable: Executable = 'planet-dump-ng';
@@ -80,9 +81,8 @@ export class CreateManager extends PgDumpManager {
     const args = [...globalArgs, `--dump-file=${pgDumpFilePath}`, `--pbf=${ngDumpFilePath}`];
     const isVerbose = this.config.get('ngDump.verbose');
 
-    const historyDumpFilePath = this.historyDumpPath(ngDumpFilePath);
-    if (historyDumpFilePath !== undefined) {
-      args.push(`--history-pbf=${historyDumpFilePath}`);
+    if (shouldWriteHistory === true) {
+      args.push(`--history-pbf=${historyDumpName(ngDumpFilePath)}`);
     }
 
     if (shouldResume === true) {
@@ -90,13 +90,6 @@ export class CreateManager extends PgDumpManager {
     }
 
     await this.commandWrapper(executable, args, PlanetDumpNgError, undefined, dirname(ngDumpFilePath), isVerbose);
-  }
-
-  public historyDumpPath(ngDumpFilePath: string): string | undefined {
-    if (!this.config.get('ngDump').historyPbf) {
-      return undefined;
-    }
-    return join(dirname(ngDumpFilePath), historyDumpName(basename(ngDumpFilePath)));
   }
 
   public async executeOsmium(ngDumpFilePath: string): Promise<string> {

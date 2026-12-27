@@ -140,7 +140,7 @@ describe('pipelineRunner', () => {
 
         await runCreatePipeline(manager, buildArgs(), logger, disabledArstotzkaConfig);
 
-        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined);
+        expect(createNgDump).toHaveBeenCalledWith('dump_{state}_{timestamp}.pbf', '/workdir/1/pg_dump/dump.dmp', false, false, undefined, false);
         expect(uploadDumpToS3).toHaveBeenCalledWith('/workdir/1/ng_dump/dump.pbf', 'bucket', expect.any(String), 'private');
         expect(registerOnDumpServer).not.toHaveBeenCalled();
         expect(vi.mocked(fsRepository.emptyDirectory)).not.toHaveBeenCalled();
@@ -165,10 +165,16 @@ describe('pipelineRunner', () => {
 
       it('uploads the history pbf next to the regular pbf without registering it', async () => {
         const { manager } = buildManager();
-        const { uploadDumpToS3, registerOnDumpServer } = stubHappyPath(manager);
-        vi.spyOn(manager, 'historyDumpPath').mockReturnValue('/workdir/1/ng_dump/dump.osh.pbf');
+        const { createNgDump, uploadDumpToS3, registerOnDumpServer } = stubHappyPath(manager);
 
-        await runCreatePipeline(manager, buildArgs({ dumpServerEndpoint: 'https://dump-server.example.com' }), logger, disabledArstotzkaConfig);
+        await runCreatePipeline(
+          manager,
+          buildArgs({ history: true, dumpServerEndpoint: 'https://dump-server.example.com' }),
+          logger,
+          disabledArstotzkaConfig
+        );
+
+        expect(createNgDump).toHaveBeenCalledWith(expect.any(String), expect.any(String), false, false, undefined, true);
 
         expect(uploadDumpToS3).toHaveBeenCalledTimes(2);
         const regularKey = uploadDumpToS3.mock.calls[0]?.[2];
@@ -183,7 +189,7 @@ describe('pipelineRunner', () => {
         expect(registerOnDumpServer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ name: regularKey }));
       });
 
-      it('uploads only the regular pbf when no history pbf is written', async () => {
+      it('uploads only the regular pbf when history is not requested', async () => {
         const { manager } = buildManager();
         const { uploadDumpToS3 } = stubHappyPath(manager);
 
