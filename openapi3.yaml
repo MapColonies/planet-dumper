@@ -24,8 +24,8 @@ paths:
     post:
       summary: Run pg_dump now
       responses:
-        '200':
-          description: Run completed successfully
+        '202':
+          description: Run started; it keeps running in the background and its outcome only shows in the logs
           content:
             application/json:
               schema:
@@ -33,15 +33,9 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: completed
+                    example: started
         '409':
           description: A run was already in progress
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Run failed
           content:
             application/json:
               schema:
@@ -71,8 +65,8 @@ paths:
                   description: A specific numeric sequence number to dump, overriding the configured STATE_SOURCE for this one run.
                   example: '12345'
       responses:
-        '200':
-          description: Run completed successfully
+        '202':
+          description: Run started; it keeps running in the background and its outcome only shows in the logs
           content:
             application/json:
               schema:
@@ -80,7 +74,7 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: completed
+                    example: started
         '400':
           description: stateSource isn't a valid numeric sequence number, or history isn't `true`/`false`
           content:
@@ -93,12 +87,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Run failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     ErrorResponse:
@@ -106,6 +94,6 @@ components:
       properties:
         status:
           type: string
-          example: failed
+          example: busy
         message:
           type: string

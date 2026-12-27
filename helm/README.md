@@ -95,8 +95,7 @@ Response codes, same across `/pg_dump` and `/create`:
 
 | Status | Meaning |
 |---|---|
-| `200` | Run completed successfully |
+| `202` | Run started; it keeps running in the background and its outcome only shows in the logs |
 | `400` | (`/create` only) `stateSource` body value wasn't a plain numeric string, or `history` query param wasn't `true`/`false` |
 | `409` | A run (either pipeline) was already in progress — rejected |
-| `500` | Run failed — body includes the error message |
 
